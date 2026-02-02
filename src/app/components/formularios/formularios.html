@@ -1,0 +1,855 @@
+<div class="wizard-root">
+
+  <!-- PANTALLA INICIAL -->
+  <section class="hero" *ngIf="!showForm">
+    <div class="hero-card">
+      <h1>Hola 👋</h1>
+      <p>
+        Te ayudaré a configurar tu flujo RPA paso a paso.
+        Al final generaremos el JSON que usaremos para crear tu flujo.
+      </p>
+      <button mat-raised-button color="primary" (click)="start()">
+        Comenzar
+      </button>
+    </div>
+  </section>
+
+  <!-- FORMULARIO -->
+  <section class="wizard" *ngIf="showForm">
+    <mat-horizontal-stepper linear #stepper>
+
+      <!-- STEP 1 -->
+      <mat-step [stepControl]="sourceForm" [optional]="false">
+        <form [formGroup]="sourceForm">
+          <ng-template matStepLabel>Origen de datos</ng-template>
+
+          <mat-form-field appearance="outline" class="full">
+            <mat-label>Selecciona la entrada</mat-label>
+            <mat-select formControlName="source">
+              <mat-option value="gmail">Correo</mat-option>
+              <mat-option value="ftp">FTP</mat-option>
+              <mat-option value="http">HTTP</mat-option>
+              <mat-option value="drive">Nube</mat-option>
+            </mat-select>
+          </mat-form-field>
+
+          <!-- Campos de clasificación (aparecen solo después de seleccionar la entrada) -->
+          <div *ngIf="sourceForm.get('source')?.value" class="classification-section">
+            <h4 class="classification-title">
+              <mat-icon>business</mat-icon>
+              Clasificación del flujo
+            </h4>
+
+            <div class="form-section-row">
+              <!-- Empresa -->
+              <div class="form-section">
+                <mat-form-field appearance="outline" class="full">
+                  <mat-label>¿Para qué empresa?</mat-label>
+                  <mat-select formControlName="empresa">
+                    <mat-option *ngFor="let emp of empresasList" [value]="emp.value">
+                      {{ emp.label }}
+                    </mat-option>
+                  </mat-select>
+                  <mat-icon matPrefix>business</mat-icon>
+                </mat-form-field>
+              </div>
+
+              <!-- Cliente -->
+              <div class="form-section">
+                <mat-form-field appearance="outline" class="full">
+                  <mat-label>¿Para qué cliente?</mat-label>
+                  <mat-select formControlName="cliente">
+                    <mat-option *ngFor="let cli of clientesList" [value]="cli.value">
+                      {{ cli.label }}
+                    </mat-option>
+                  </mat-select>
+                  <mat-icon matPrefix>person</mat-icon>
+                </mat-form-field>
+              </div>
+
+              <!-- Segmento -->
+              <div class="form-section">
+                <mat-form-field appearance="outline" class="full">
+                  <mat-label>¿Para qué segmento?</mat-label>
+                  <mat-select formControlName="segmento">
+                    <mat-option *ngFor="let seg of segmentosList" [value]="seg.value">
+                      {{ seg.label }}
+                    </mat-option>
+                  </mat-select>
+                  <mat-icon matPrefix>category</mat-icon>
+                </mat-form-field>
+              </div>
+            </div>
+          </div>
+
+          <div class="step-actions">
+            <button mat-stroked-button (click)="cancel()" type="button">
+              Cancelar
+            </button>
+            <button mat-flat-button color="primary" (click)="goToStep2()" [disabled]="!sourceForm.valid" type="button">
+              Siguiente
+            </button>
+          </div>
+        </form>
+      </mat-step>
+
+      <!-- STEP 2 -->
+      <mat-step [stepControl]="configForm" [optional]="false">
+        <form [formGroup]="configForm">
+          <ng-template matStepLabel>Configuración de Parámetros</ng-template>
+
+          <!-- GMAIL -->
+          <div *ngIf="sourceForm.value.source === 'gmail'" [formGroup]="getGmailConfig()">
+
+            <div class="form-section-row">
+              <!-- Correo del cual llegan los archivos -->
+              <div class="form-section">
+                <div class="label-with-icon">
+                  <mat-label>Correo del cual llegarán los archivos</mat-label>
+                  <mat-icon
+                    matTooltip="Ingresa el correo de la cuenta desde donde se enviarán los archivos que deseas procesar"
+                    class="info-icon">info_outline</mat-icon>
+                </div>
+
+                <mat-form-field appearance="outline" class="full">
+                  <mat-label>Email del remitente</mat-label>
+                  <input matInput formControlName="senderEmail" type="email">
+                </mat-form-field>
+              </div>
+
+              <!-- Cantidad de archivos -->
+              <div class="form-section">
+                <div class="label-with-icon">
+                  <mat-label>¿Cuántos archivos vas a recibir?</mat-label>
+                  <mat-icon matTooltip="Selecciona la cantidad de archivos que esperas recibir (entre 2 y 9)"
+                    class="info-icon">info_outline</mat-icon>
+                </div>
+
+                <mat-form-field appearance="outline" class="full">
+                  <mat-label>Cantidad de archivos</mat-label>
+                  <mat-select formControlName="fileCount">
+                    <mat-option value="2">2 archivos</mat-option>
+                    <mat-option value="3">3 archivos</mat-option>
+                    <mat-option value="4">4 archivos</mat-option>
+                    <mat-option value="5">5 archivos</mat-option>
+                    <mat-option value="6">6 archivos</mat-option>
+                    <mat-option value="7">7 archivos</mat-option>
+                    <mat-option value="8">8 archivos</mat-option>
+                    <mat-option value="9">9 archivos</mat-option>
+                  </mat-select>
+                </mat-form-field>
+              </div>
+            </div>
+
+            <!-- Nombres de archivos dinámicos -->
+            <div *ngIf="fileCount > 0" class="form-section">
+              <h4>Configuración de Archivos</h4>
+
+              <div formArrayName="fileNames">
+                <div *ngFor="let file of getFileNames().controls; let i = index" [formGroupName]="i" class="file-row">
+
+                  <!-- Campo combinado: nombre + extensión -->
+                  <mat-form-field appearance="outline" class="file-combined full">
+                    <mat-label>Nombre del archivo {{ i + 1 }}</mat-label>
+
+                    <!-- Input principal -->
+                    <input matInput formControlName="name" placeholder="ej: reporte_ventas" (blur)="onNameBlur(i)"
+                      (input)="onNameInput(i)" />
+
+                    <!-- Select como sufijo -->
+                    <mat-select matSuffix formControlName="extension" disableRipple [disableOptionCentering]="true"
+                      class="ext-select" panelClass="ext-panel">
+                      <mat-option *ngFor="let ext of extensionsList" [value]="ext.value">
+                        {{ ext.label }}
+                      </mat-option>
+                    </mat-select>
+
+                    <!-- Icono/extensión visual -->
+                    <mat-icon matSuffix class="ext-icon" *ngIf="getFileExt(i)">
+                      {{ getFileExt(i) }}
+                    </mat-icon>
+
+                  </mat-form-field>
+
+                </div>
+              </div>
+            </div>
+
+            <!-- --- Parámetros del primer nodo code (keywords etc.) --- -->
+            <div class="form-section">
+              <div class="label-with-icon"> <mat-label>
+                  <h4>Parámetros de detección</h4>
+                </mat-label> <mat-icon
+                  matTooltip="Aquí puedes definir palabras clave como lo son asusto y cuerpo del correo, dominios confiables y otros parámetros para mejorar la detección de los archivo"
+                  class="info-icon">info_outline</mat-icon> </div>
+
+              <mat-form-field appearance="outline" class="full">
+                <mat-label>Palabras claves para el asunto del correo</mat-label>
+                <input matInput formControlName="subjectRegex" placeholder="invoice|factura|pago">
+                <mat-hint>No incluyas / /, solo la expresión</mat-hint>
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" class="full">
+                <mat-label>Palabras clave para el cuerpo del correo(separadas por coma)</mat-label>
+                <input matInput formControlName="keywords" placeholder="factura,pago,asignacion,urgente">
+                <mat-hint>Ej: factura,pago,urgente</mat-hint>
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" class="full">
+                <mat-label>Lista de dominios (separados por coma) <mat-icon
+                    matTooltip="Agregar el dominio de los remitentes confiables. Ejemplo: cliente.com,intelibpo.com etc.. Si el correo proviene de uno de estos dominios, se considerará seguro y se procesarán los archivos adjuntos sin importar otras condiciones."
+                    class="info-icon">info_outline</mat-icon></mat-label>
+                <input matInput formControlName="fromDomainWhitelist" placeholder="cliente.com,partner.org">
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" class="full">
+                <mat-label>Umbral tamaño adjuntos (MB)</mat-label>
+                <input matInput type="number" formControlName="attachmentSizeMB" placeholder="50">
+                <mat-hint>
+                  Si el total de adjuntos supera este MB, se marca por tamaño
+                </mat-hint>
+              </mat-form-field>
+
+            </div>
+
+            <!-- Comentarios extras -->
+            <div class="form-section">
+              <mat-form-field appearance="outline" class="full">
+                <mat-label>Comentarios o extras</mat-label>
+                <textarea matInput formControlName="extraComments" rows="3"
+                  placeholder="Aquí puedes agregar notas adicionales sobre la configuración">
+      </textarea>
+              </mat-form-field>
+            </div>
+
+            <!-- STEP 3 - CARGA DE ARCHIVOS -->
+            <mat-step [optional]="false">
+              <ng-template matStepLabel>Carga de archivos</ng-template>
+
+              <div class="form-section">
+                <h3>📤 Cargar archivos</h3>
+                <p class="hint">Selecciona y carga exactamente los archivos especificados. Se leerán las primeras 2 filas para detectar columnas.</p>
+
+                <div class="files-upload-list">
+                  <div *ngFor="let file of getFileNames().controls; let i = index" class="file-upload-item">
+                    <div class="file-label-status">
+                      <span class="file-name-chip" [ngClass]="{'uploaded': isFileUploaded(i), 'pending': !isFileUploaded(i)}">
+                        {{ getFileNameForIndex(i) }}.{{ file.get('extension')?.value }}
+                        <mat-icon *ngIf="isFileUploaded(i)" class="status-icon">check_circle</mat-icon>
+                        <span *ngIf="!isFileUploaded(i)" class="status-text">Falta subir</span>
+                      </span>
+                    </div>
+                    <input 
+                      [id]="'file-input-' + i"
+                      type="file" 
+                      (change)="onFileSelected(i, $event)"
+                      [accept]="getFileAccept(i)"
+                      class="file-input"
+                      style="display: none;">
+                    <button 
+                      mat-raised-button 
+                      color="primary" 
+                      type="button"
+                      (click)="triggerFileInput(i)"
+                      [disabled]="isFileUploaded(i)">
+                      <mat-icon>upload_file</mat-icon>
+                      {{ isFileUploaded(i) ? 'Cargado ✓' : 'Cargar archivo' }}
+                    </button>
+                  </div>
+                </div>
+
+                <div class="upload-progress">
+                  <mat-icon [ngClass]="{'complete': getAllColumnsReady()}">
+                    {{ getAllColumnsReady() ? 'check_circle' : 'pending' }}
+                  </mat-icon>
+                  <span>{{ getUploadedFilesCount() }}/{{ fileCount }} archivos cargados</span>
+                </div>
+
+                <!-- SECCIÓN DE CONCATENACIÓN (Solo visible cuando todos los archivos están cargados) -->
+                <div *ngIf="getAllColumnsReady()" class="concatenation-wrapper">
+                  <mat-divider style="margin: 30px 0;"></mat-divider>
+                  
+                  <div class="concatenation-header">
+                    <h4>Concatenar columnas (Opcional)</h4>
+                    <p class="hint">Puedes crear nuevas columnas combinando columnas existentes. Las columnas concatenadas reemplazarán a las originales.</p>
+                  </div>
+
+                  <!-- Botón para agregar concatenación -->
+                  <button 
+                    mat-raised-button 
+                    color="primary" 
+                    (click)="addConcatenation()"
+                    type="button"
+                    class="add-concat-btn">
+                    <mat-icon>add_circle</mat-icon>
+                    Agregar concatenación
+                  </button>
+
+                  <!-- Lista de concatenaciones -->
+                  <div *ngIf="concatenations.length > 0" class="concatenations-list">
+                    <div *ngFor="let concat of concatenations; let i = index" class="concatenation-card">
+                      <div class="concat-card-header">
+                        <span class="concat-number">Concatenación {{ i + 1 }}</span>
+                        <button 
+                          mat-icon-button 
+                          color="warn" 
+                          (click)="removeConcatenation(i)"
+                          type="button"
+                          matTooltip="Eliminar concatenación">
+                          <mat-icon>delete</mat-icon>
+                        </button>
+                      </div>
+
+                      <div class="concat-card-body">
+                        <!-- Selección de columnas -->
+                        <div class="concat-field-group">
+                          <label class="field-label">Columnas a unir (mínimo 2)</label>
+                          <mat-form-field appearance="outline" class="full">
+                            <mat-select 
+                              [(ngModel)]="concat.columns" 
+                              multiple
+                              placeholder="Selecciona las columnas"
+                              [ngModelOptions]="{standalone: true}">
+                              <mat-option *ngFor="let col of getAvailableColumnsForConcatenation()" [value]="col">
+                                {{ col }}
+                              </mat-option>
+                            </mat-select>
+                          </mat-form-field>
+                        </div>
+
+                        <!-- Separador -->
+                        <div class="concat-field-group">
+                          <label class="field-label">Separador</label>
+                          <mat-form-field appearance="outline" class="full">
+                            <mat-select [(ngModel)]="concat.separator" [ngModelOptions]="{standalone: true}">
+                              <mat-option value=" ">Espacio ( )</mat-option>
+                              <mat-option value="-">Guión (-)</mat-option>
+                              <mat-option value="_">Guión bajo (_)</mat-option>
+                              <mat-option value=",">Coma (,)</mat-option>
+                              <mat-option value="">Sin separador</mat-option>
+                            </mat-select>
+                          </mat-form-field>
+                        </div>
+
+                        <!-- Nombre de nueva columna -->
+                        <div class="concat-field-group">
+                          <label class="field-label">Nombre de la nueva columna</label>
+                          <mat-form-field appearance="outline" class="full">
+                            <input 
+                              matInput 
+                              [(ngModel)]="concat.newColumnName" 
+                              [ngModelOptions]="{standalone: true}"
+                              placeholder="ej: NOMBRE_COMPLETO">
+                          </mat-form-field>
+                        </div>
+
+                        <!-- Vista previa -->
+                        <div *ngIf="isConcatenationValid(concat)" class="concat-preview-badge">
+                          <mat-icon>check_circle</mat-icon>
+                          <span>
+                            <strong>{{ concat.newColumnName }}</strong> = 
+                            {{ concat.columns.join(' ' + (concat.separator || '') + ' ') }}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Botón aplicar concatenaciones -->
+                  <div *ngIf="concatenations.length > 0" class="apply-concat-section">
+                    <button 
+                      mat-raised-button 
+                      color="accent" 
+                      (click)="applyConcatenations()"
+                      [disabled]="!hasValidConcatenations()"
+                      type="button">
+                      <mat-icon>done_all</mat-icon>
+                      Aplicar {{ getValidConcatenationsCount() }} concatenación{{ getValidConcatenationsCount() > 1 ? 'es' : '' }}
+                    </button>
+                    <p class="hint" *ngIf="!hasValidConcatenations()">
+                      Completa al menos una concatenación válida para continuar
+                    </p>
+                  </div>
+
+                  <mat-divider style="margin: 30px 0;"></mat-divider>
+                </div>
+              </div>
+
+              <div class="step-actions">
+                <button mat-stroked-button matStepperPrevious type="button">
+                  Volver
+                </button>
+                <button mat-flat-button color="primary" (click)="goToStep4()" type="button" [disabled]="!getAllColumnsReady()">
+                  Siguiente
+                </button>
+              </div>
+            </mat-step>
+
+            <!-- STEP 4 - CONFIGURACIÓN DE ARCHIVOS FINALES -->
+            <mat-step [optional]="false">
+              <ng-template matStepLabel>Configuración de archivos finales</ng-template>
+
+              <div *ngIf="fileCount > 0" class="form-section">
+                
+                <!-- Resumen de archivos cargados -->
+                <div class="files-summary">
+                  <h4>📂 Archivos cargados y unificados:</h4>
+                  <div class="file-chips">
+                    <span *ngFor="let file of getFileNames().controls; let i = index" class="file-chip">
+                      Archivo {{ i + 1 }}: {{ getFileNameForIndex(i) }}.{{ file.get('extension')?.value }}
+                    </span>
+                  </div>
+                  <p class="hint">Se procederá a unificar todas las columnas detectadas de estos archivos.</p>
+                  
+                  <!-- Botón de previsualización de columnas -->
+                  <button mat-raised-button color="primary" type="button" (click)="openColumnsPreview()" class="preview-columns-btn">
+                    <mat-icon>visibility</mat-icon>
+                    Ver columnas detectadas
+                  </button>                
+                </div>
+
+                <mat-divider></mat-divider>
+
+                <!-- NUEVA SECCIÓN: CANTIDAD DE ARCHIVOS DE MACRO -->
+                <div class="macro-file-count-section">
+                  <div class="section-header">
+                    <h4>¿Cuántos archivos necesitas para tu macro?</h4>
+                    <p class="hint">Selecciona la cantidad de archivos finales que deseas generar</p>
+                  </div>
+
+                  <mat-form-field appearance="outline" class="full">
+                    <mat-label>Cantidad de archivos de macro</mat-label>
+                    <mat-select [(ngModel)]="macroFileCount" (selectionChange)="onMacroFileCountChange($event.value)" [ngModelOptions]="{standalone: true}">
+                      <mat-option [value]="1">1 archivo</mat-option>
+                      <mat-option [value]="2">2 archivos</mat-option>
+                      <mat-option [value]="3">3 archivos</mat-option>
+                      <mat-option [value]="4">4 archivos</mat-option>
+                      <mat-option [value]="5">5 archivos</mat-option>
+                      <mat-option [value]="6">6 archivos</mat-option>
+                      <mat-option [value]="7">7 archivos</mat-option>
+                      <mat-option [value]="8">8 archivos</mat-option>
+                      <mat-option [value]="9">9 archivos</mat-option>
+                    </mat-select>
+                  </mat-form-field>
+                </div>
+
+                <mat-divider *ngIf="macroFileCount > 0"></mat-divider>
+
+                <!-- NUEVA SECCIÓN: MAPEO DE COLUMNAS PARA LA MACRO (por cada archivo) -->
+                <div *ngIf="macroFileCount > 0" class="macro-mapping-wrapper">
+                  
+                  <!-- Tabs para cada archivo de macro -->
+                  <div *ngIf="macroFileCount > 1" class="macro-file-tabs">
+                    <button 
+                      *ngFor="let idx of getMacroFileIndexes()" 
+                      mat-raised-button
+                      [class.selected]="selectedMacroFileTab === idx"
+                      [class.completed]="isMacroFileConfigurationComplete(idx)"
+                      (click)="selectMacroFileTab(idx)"
+                      class="file-tab-button"
+                      type="button">
+                      <mat-icon>description</mat-icon>
+                      Archivo {{ idx + 1 }}
+                      <mat-icon *ngIf="isMacroFileConfigurationComplete(idx)" class="check-badge">check_circle</mat-icon>
+                    </button>
+                  </div>
+
+                  <!-- NUEVA SECCIÓN: MAPEO DE COLUMNAS PARA LA MACRO -->
+                <div class="macro-mapping-section">
+                  <!-- Indicador de archivo activo -->
+                  <div *ngIf="macroFileCount > 1" class="active-file-indicator">
+                    <mat-icon>edit_note</mat-icon>
+                    <span>Configurando: <strong>Archivo {{ selectedMacroFileTab + 1 }}</strong></span>
+                  </div>
+                  
+                  <!-- Progreso global (cuando hay múltiples archivos) -->
+                  <div *ngIf="macroFileCount > 1" class="global-progress-indicator">
+                    <div class="progress-header">
+                      <mat-icon [class.complete]="isAllMacroFilesConfigurationComplete()">
+                        {{ isAllMacroFilesConfigurationComplete() ? 'check_circle' : 'pending' }}
+                      </mat-icon>
+                      <span>
+                        Progreso general: 
+                        <strong>{{ getGlobalMacroConfigurationStatus().completed }}</strong> de 
+                        <strong>{{ getGlobalMacroConfigurationStatus().total }}</strong> archivos completos
+                        <span class="percentage">({{ getGlobalMacroConfigurationStatus().percentage }}%)</span>
+                      </span>
+                    </div>
+                    <div class="mini-progress-bar">
+                      <div class="mini-progress-fill" [style.width.%]="getGlobalMacroConfigurationStatus().percentage"></div>
+                    </div>
+                  </div>
+
+                  <div class="section-header">
+                    <div class="label-with-icon">
+                      <h4>Configurar columnas para la macro</h4>
+                      <mat-icon
+                        matTooltip="Actualmente tienes un formato de 132 columnas ya definido, pero si lo deseas puedes subir tu propio formato personalizado. Solo se reciben archivos en formato CSV"
+                        class="info-icon">info_outline</mat-icon>
+                    </div>
+                    <p class="hint">Mapea las columnas detectadas en tus archivos a las columnas del formato de la macro</p>
+                  </div>
+
+                  <!-- Acciones de encabezado personalizado -->
+                  <div class="custom-header-actions">
+                    <input 
+                      type="file" 
+                      id="custom-header-input"
+                      accept=".csv"
+                      (change)="onCustomHeaderFileSelected($event)"
+                      style="display: none;">
+                    
+                    <button mat-raised-button color="accent" type="button" (click)="openCustomHeaderFileInput()">
+                      <mat-icon>upload_file</mat-icon>
+                      Cargar encabezado personalizado (CSV)
+                    </button>
+
+                    <button *ngIf="hasCustomHeaderForCurrentFile()" mat-stroked-button type="button" (click)="resetToDefaultMacroColumns()">
+                      <mat-icon>restore</mat-icon>
+                      Restaurar formato predeterminado
+                    </button>
+
+                    <div *ngIf="hasCustomHeaderForCurrentFile()" class="custom-file-info">
+                      <mat-icon>check_circle</mat-icon>
+                      <span>{{ getCurrentCustomHeaderFileName() }}</span>
+                    </div>
+                  </div>
+
+                  <!-- Barra de progreso de mapeo -->
+                  <div class="mapping-progress">
+                    <div class="progress-info">
+                      <span>Progreso de mapeo: <strong>{{ getMappingCompletionPercentage() }}%</strong></span>
+                      <span class="progress-details">
+                        {{ Object.keys(columnMappingPerFile[selectedMacroFileTab] || {}).length }} de {{ getParentColumnsArray().length - getExcludedColumns().length }} columnas mapeadas
+                      </span>
+                    </div>
+                    <div class="progress-bar">
+                      <div class="progress-fill" [style.width.%]="getMappingCompletionPercentage()"></div>
+                    </div>
+                  </div>
+
+                  <!-- Tabla de mapeo de columnas -->
+                  <div class="mapping-table-container">
+                    <table class="mapping-table">
+                      <thead>
+                        <tr>
+                          <th class="col-detected">Columnas detectadas</th>
+                          <th class="col-arrow"></th>
+                          <th class="col-macro">Columnas de la macro</th>
+                          <th class="col-actions">Acciones</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr *ngFor="let col of getParentColumnsArray(); trackBy: trackByColumnName" 
+                            [class.excluded-row]="isExcludedFromMapping(col.name)"
+                            [class.mapped-row]="getMappedMacroColumn(col.name)">
+                          <td class="col-detected">
+                            <div class="column-info-cell">
+                              <mat-icon class="column-icon">label</mat-icon>
+                              <div class="column-details">
+                                <span class="column-name">{{ col.name }}</span>
+                                <span class="column-source">
+                                  {{ col.fileIndexes.length }} archivo{{ col.fileIndexes.length > 1 ? 's' : '' }}
+                                </span>
+                              </div>
+                            </div>
+                          </td>
+                          <td class="col-arrow">
+                            <mat-icon *ngIf="!isExcludedFromMapping(col.name)">arrow_forward</mat-icon>
+                            <mat-icon *ngIf="isExcludedFromMapping(col.name)" class="excluded-icon">block</mat-icon>
+                          </td>
+                          <td class="col-macro">
+                            <mat-form-field *ngIf="!isExcludedFromMapping(col.name)" appearance="outline" class="macro-select">
+                              <mat-select 
+                                [value]="getMappedMacroColumn(col.name)" 
+                                (selectionChange)="mapDetectedColumnToMacro(col.name, $event.value)"
+                                placeholder="Seleccionar columna...">
+                                <mat-option [value]="null">-- Sin mapear --</mat-option>
+                                <mat-option *ngFor="let macroCol of getAvailableMacroColumns(col.name)" [value]="macroCol">
+                                  {{ macroCol }}
+                                </mat-option>
+                              </mat-select>
+                            </mat-form-field>
+                            <span *ngIf="isExcludedFromMapping(col.name)" class="excluded-label">
+                              <mat-icon>delete_outline</mat-icon>
+                              Datos no utilizados
+                            </span>
+                          </td>
+                          <td class="col-actions">
+                            <button 
+                              mat-icon-button 
+                              [color]="isExcludedFromMapping(col.name) ? 'primary' : 'warn'"
+                              (click)="toggleExcludeFromMapping(col.name)"
+                              [matTooltip]="isExcludedFromMapping(col.name) ? 'Incluir columna' : 'Excluir columna'">
+                              <mat-icon>{{ isExcludedFromMapping(col.name) ? 'restore_from_trash' : 'delete' }}</mat-icon>
+                            </button>
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <!-- Resumen de exclusiones -->
+                  <div *ngIf="getExcludedColumns().length > 0" class="exclusions-summary">
+                    <mat-icon>info</mat-icon>
+                    <span>
+                      <strong>{{ getExcludedColumns().length }}</strong> columna{{ getExcludedColumns().length > 1 ? 's' : '' }} 
+                      {{ getExcludedColumns().length > 1 ? 'serán' : 'será' }} marcada{{ getExcludedColumns().length > 1 ? 's' : '' }} 
+                      como "Datos no utilizados"
+                    </span>
+                  </div>
+
+                  <!-- Botón de resumen final -->
+                  <div class="final-preview-actions">
+                    <button mat-raised-button color="accent" type="button" 
+                            (click)="openFinalColumnsPreview()"
+                            [class.pulse-complete]="getMappingCompletionPercentage() === 100 && !finalColumnsViewed">
+                      <mat-icon>analytics</mat-icon>
+                      Ver columnas finales
+                    </button>
+                  </div>
+                </div>
+                
+                </div> <!-- Cierre de macro-mapping-wrapper -->
+                
+                <mat-divider></mat-divider>
+
+              </div>
+
+              <!-- Modal de previsualización de columnas -->
+              <div *ngIf="showColumnsPreview" class="modal-overlay" (click)="closeColumnsPreview()">
+                <div class="modal-content columns-preview-modal" (click)="$event.stopPropagation()">
+                  <div class="modal-header">
+                    <h3>Columnas Detectadas en Archivos Cargados</h3>
+                    <button mat-icon-button (click)="closeColumnsPreview()" type="button">
+                      <mat-icon>close</mat-icon>
+                    </button>
+                  </div>
+
+                  <div class="modal-body">
+                    <p class="hint">Estas son todas las columnas detectadas en los {{ getUploadedFilesCount() }} archivos cargados:</p>
+                    
+                    <!-- Sección de columnas concatenadas aplicadas -->
+                    <div *ngIf="appliedConcatenations.length > 0" class="concatenated-columns-section">
+                      <h4>Columnas Concatenadas ({{ appliedConcatenations.length }})</h4>
+                      <div class="columns-preview-list">
+                        <div *ngFor="let concat of appliedConcatenations" class="column-preview-item concatenated">
+                          <div class="column-info">
+                            <mat-icon class="column-icon">merge_type</mat-icon>
+                            <span class="column-name">{{ concat.newColumnName }}</span>
+                          </div>
+                          <div class="concat-formula">
+                            <span class="formula-label">Reemplaza a:</span>
+                            <span class="formula-text">
+                              {{ concat.columns.join(' + ') }}
+                            </span>
+                            <span class="separator-info">(separador: "{{ concat.separator || 'ninguno' }}")</span>
+                          </div>
+                        </div>
+                      </div>
+                      <mat-divider style="margin: 20px 0;"></mat-divider>
+                    </div>
+
+                    <!-- Sección de columnas actuales -->
+                    <h4 *ngIf="appliedConcatenations.length > 0">Columnas Actuales</h4>
+                    <div class="columns-preview-list">
+                      <div *ngFor="let col of getParentColumnsArray(); trackBy: trackByColumnName" class="column-preview-item">
+                        <div class="column-info">
+                          <mat-icon class="column-icon">label</mat-icon>
+                          <span class="column-name">{{ col.name }}</span>
+                        </div>
+                        <div class="column-sources">
+                          <span class="source-label">Presente en:</span>
+                          <span *ngFor="let idx of col.fileIndexes; let last = last" class="file-badge">
+                            {{ getFileNameForIndex(idx) }}<span *ngIf="!last">,</span>
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="columns-summary">
+                      <mat-icon>info</mat-icon>
+                      <p>
+                        Total de columnas: <strong>{{ getParentColumnsArray().length }}</strong>
+                        <span *ngIf="appliedConcatenations.length > 0" class="concat-info">
+                          (incluye {{ appliedConcatenations.length }} concatenada{{ appliedConcatenations.length > 1 ? 's' : '' }})
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+
+                  <div class="modal-footer">
+                    <button mat-flat-button color="primary" type="button" (click)="closeColumnsPreview()">
+                      Entendido
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Modal de columnas finales -->
+              <div *ngIf="showFinalColumnsPreview" class="modal-overlay" (click)="closeFinalColumnsPreview()">
+                <div class="modal-content columns-preview-modal" (click)="$event.stopPropagation()">
+                  <div class="modal-header">
+                    <h3>Resumen de Columnas Finales</h3>
+                    <button mat-icon-button (click)="closeFinalColumnsPreview()" type="button">
+                      <mat-icon>close</mat-icon>
+                    </button>
+                  </div>
+
+                  <div class="modal-body">
+                    <p class="hint">Este es el resultado final del mapeo de columnas para la macro:</p>
+                    
+                    <!-- Columnas Mapeadas -->
+                    <div class="final-section">
+                      <h4 class="section-title">Columnas Mapeadas ({{ getMappedColumns().length }})</h4>
+                      <div class="columns-preview-list">
+                        <div *ngFor="let mapping of getMappedColumns()" class="column-preview-item mapped">
+                          <div class="column-mapping-info">
+                            <div class="original-column">
+                              <mat-icon class="column-icon">label</mat-icon>
+                              <span class="column-name">{{ mapping.detectedName }}</span>
+                            </div>
+                            <mat-icon class="arrow-icon">arrow_forward</mat-icon>
+                            <div class="macro-column">
+                              <mat-icon class="column-icon success">check_circle</mat-icon>
+                              <span class="column-name macro">{{ mapping.macroName }}</span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Columnas Sin Mapear -->
+                    <div *ngIf="getUnmappedColumns().length > 0" class="final-section">
+                      <h4 class="section-title">Columnas Sin Mapear ({{ getUnmappedColumns().length }})</h4>
+                      <div class="columns-preview-list">
+                        <div *ngFor="let col of getUnmappedColumns()" class="column-preview-item unmapped">
+                          <div class="column-info">
+                            <mat-icon class="column-icon warning">warning</mat-icon>
+                            <span class="column-name">{{ col }}</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Datos No Utilizados -->
+                    <div *ngIf="getExcludedColumns().length > 0" class="final-section">
+                      <h4 class="section-title">Datos No Utilizados ({{ getExcludedColumns().length }})</h4>
+                      <div class="columns-preview-list">
+                        <div *ngFor="let col of getExcludedColumns()" class="column-preview-item excluded">
+                          <div class="column-info">
+                            <mat-icon class="column-icon error">block</mat-icon>
+                            <span class="column-name">{{ col }}</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Resumen General -->
+                    <div class="columns-summary final">
+                      <mat-icon>info</mat-icon>
+                      <div class="summary-stats">
+                        <p><strong>Total detectadas:</strong> {{ getParentColumnsArray().length }}</p>
+                        <p><strong>Mapeadas:</strong> {{ getMappedColumns().length }}</p>
+                        <p><strong>Sin mapear:</strong> {{ getUnmappedColumns().length }}</p>
+                        <p><strong>Excluidas:</strong> {{ getExcludedColumns().length }}</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="modal-footer">
+                    <button mat-flat-button color="primary" type="button" (click)="closeFinalColumnsPreview()">
+                      Entendido
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- BARRA DE ACCIONES -->
+              <div class="step-actions">
+                <button mat-stroked-button matStepperPrevious type="button">
+                  Volver
+                </button>
+                <button 
+                  mat-flat-button 
+                  color="primary" 
+                  (click)="goToStep5()" 
+                  type="button" 
+                  [disabled]="!isAllMacroFilesConfigurationComplete()"
+                  [matTooltip]="isAllMacroFilesConfigurationComplete() ? '' : 'Completa la configuración de todos los archivos de macro para continuar'"
+                  matTooltipPosition="above">
+                  Siguiente
+                </button>
+              </div>
+            </mat-step>
+
+            </div>
+
+
+          <!-- FTP -->
+          <div *ngIf="sourceForm.value.source === 'ftp'">
+            <mat-form-field appearance="outline" class="full">
+              <mat-label>Host FTP</mat-label>
+              <input matInput formControlName="ftpHost">
+            </mat-form-field>
+
+            <mat-form-field appearance="outline" class="full">
+              <mat-label>Usuario</mat-label>
+              <input matInput formControlName="ftpUser">
+            </mat-form-field>
+
+            <mat-form-field appearance="outline" class="full">
+              <mat-label>Password</mat-label>
+              <input matInput type="password" formControlName="ftpPass">
+            </mat-form-field>
+          </div>
+
+          <!-- HTTP -->
+          <div *ngIf="sourceForm.value.source === 'http'">
+            <mat-form-field appearance="outline" class="full">
+              <mat-label>Endpoint HTTP</mat-label>
+              <input matInput formControlName="httpEndpoint">
+            </mat-form-field>
+          </div>
+
+          <!-- DRIVE -->
+          <div *ngIf="sourceForm.value.source === 'drive'">
+            <mat-form-field appearance="outline" class="full">
+              <mat-label>ID de la carpeta</mat-label>
+              <input matInput formControlName="driveFolderId">
+            </mat-form-field>
+          </div>
+
+          <div class="step-actions">
+            <button mat-stroked-button matStepperPrevious type="button">
+              Volver
+            </button>
+            <button mat-flat-button color="primary" (click)="goToStep3()" [disabled]="!isConfigValid()" type="button">
+              Siguiente
+            </button>
+          </div>
+        </form>
+      </mat-step>
+
+      <!-- STEP 4 -->
+      <mat-step [optional]="false">
+        <ng-template matStepLabel>Resumen</ng-template>
+
+        <h3>JSON generado</h3>
+        <pre class="json-preview">{{ currentPayload | json }}</pre>
+
+        <div class="step-actions">
+          <button mat-stroked-button matStepperPrevious [disabled]="isSubmitting">
+            Volver
+          </button>
+          <button mat-flat-button color="primary" (click)="submit()" [disabled]="isSubmitting || !isConfigValid()">
+            <mat-icon *ngIf="isSubmitting"><mat-spinner diameter="18"></mat-spinner></mat-icon>
+            {{ isSubmitting ? 'Enviando...' : 'Enviar a n8n' }}
+          </button>
+        </div>
+      </mat-step>
+
+    </mat-horizontal-stepper>
+  </section>
+
+</div>
